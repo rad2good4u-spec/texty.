@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>texty.</title>
+<meta name="theme-color" content="#2b2bd6">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#14142b;--mute:#62627a;--line:#dcdcea;--ink:#2b2bd6;--on:#fff;--dot:#ff4f79}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12121f;--fg:#eeeef8;--mute:#a3a3bd;--line:#2e2e47;--ink:#9c9cff;--on:#12121f}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:600px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 16px 90px}
+h1{font-size:2.4rem;letter-spacing:-.06em;margin:12px 0}h1 b{color:var(--dot)}
+input,textarea,select,button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input,textarea,select{width:100%;margin-bottom:8px}
+button{cursor:pointer}button.on,.go{background:var(--ink);color:var(--on);border-color:var(--ink)}
+article{border-top:1px solid var(--line);padding:14px 0}
+article img{width:100%;border-radius:8px}
+p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+small{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:6px}.row button{padding:4px 10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:4px;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{border:0;flex:1;max-width:120px}
+</style>
+</head>
+<body>
+<h1>texty<b>.</b></h1>
+<main id="view"></main>
+<nav id="nav"></nav>
+<script>
+const KEY='texty-v1',groups=['general','tech','photos','jobs'];
+let db={me:{name:'You',headline:'Add your headline',work:''},posts:[{id:1,who:'texty.',group:'general',text:'Welcome to texty. Write your first post above.',at:Date.now(),vote:0,like:0,re:0,save:0,comments:[]}]};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+let tab='Home',filter='all',query='';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Storage is full. Delete a photo post and try again.')}}
+
+function card(p){return `<article data-id="${p.id}">
+<small><strong>${esc(p.who)}</strong> in t/${p.group}, ${new Date(p.at).toLocaleDateString()}</small>
+<p>${esc(p.text)}</p>${p.img?`<img src="${p.img}" alt="Photo posted by ${esc(p.who)}">`:''}
+<div class="row">
+<button data-a="up" class="${p.vote==1?'on':''}" aria-label="Upvote">▲</button><button disabled>${p.vote}</button><button data-a="down" class="${p.vote==-1?'on':''}" aria-label="Downvote">▼</button>
+<button data-a="like" class="${p.like?'on':''}">❤️ ${p.like}</button>
+<button data-a="re" class="${p.re?'on':''}">🔁 Repost</button>
+<button data-a="save" class="${p.save?'on':''}">🔖 Save</button>
+<button data-a="del">Delete</button></div>
+${p.comments.map(c=>`<p><small>${esc(db.me.name)}:</small> ${esc(c)}</p>`).join('')}
+<form class="com"><input name="c" placeholder="Write a comment" aria-label="Comment" required></form>
+</article>`}
+
+function list(){
+ const q=query.toLowerCase();
+ let l=db.posts.filter(p=>(filter=='all'||p.group==filter)&&(p.text+p.who).toLowerCase().includes(q));
+ if(tab=='Saved')l=l.filter(p=>p.save);
+ if(tab=='Profile')l=l.filter(p=>p.who==db.me.name||p.re);
+ if(tab=='Photos')l=l.filter(p=>p.img);
+ $('#list').innerHTML=l.map(card).join('')||'<p><small>Nothing here yet. Posts you add will show up here.</small></p>';
+}
+
+function render(){
+ const m=db.me;
+ let h='';
+ if(tab=='Home')h=`<form id="new"><textarea name="t" rows="3" placeholder="What’s happening?" aria-label="Post text" required></textarea>
+<select name="g" aria-label="Community">${groups.map(g=>`<option value="${g}">t/${g}</option>`).join('')}</select>
+<input type="file" name="f" accept="image/*" aria-label="Add photo"><button class="go">Post</button></form>
+<input id="q" placeholder="Search posts" aria-label="Search" value="${esc(query)}">
+<div class="row">${['all',...groups].map(g=>`<button data-g="${g}" class="${filter==g?'on':''}">${g}</button>`).join('')}</div>`;
+ if(tab=='Profile')h=`<form id="me"><input name="name" aria-label="Name" value="${esc(m.name)}" required>
+<input name="headline" aria-label="Headline" value="${esc(m.headline)}">
+<textarea name="work" rows="3" placeholder="Experience and skills" aria-label="Experience">${esc(m.work)}</textarea>
+<button class="go">Save profile</button></form>`;
+ $('#view').innerHTML=h+'<div id="list"></div>';
+ $('#nav').innerHTML=['Home','Photos','Saved','Profile'].map(t=>`<button data-t="${t}" class="${tab==t?'on':''}">${t}</button>`).join('');
+ list();
+}
+
+function shrink(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const s=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=URL.createObjectURL(file)})}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.t){tab=d.t;filter='all';query='';return render()}
+ if(d.g){filter=d.g;return render()}
+ if(!d.a)return;
+ const p=db.posts.find(x=>x.id==b.closest('article').dataset.id);
+ if(d.a=='up')p.vote=p.vote==1?0:1;
+ else if(d.a=='down')p.vote=p.vote==-1?0:-1;
+ else if(d.a=='del'){if(!confirm('Delete this post?'))return;db.posts=db.posts.filter(x=>x!=p)}
+ else p[d.a]=p[d.a]?0:1;
+ save();list();
+});
+document.addEventListener('input',e=>{if(e.target.id=='q'){query=e.target.value;list()}});
+document.addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.target;
+ if(f.id=='new'){
+  let img='';const file=f.f.files[0];
+  if(file)try{img=await shrink(file)}catch(x){return alert('That photo could not be read. Try a JPG or PNG.')}
+  db.posts.unshift({id:Date.now(),who:db.me.name,group:f.g.value,text:f.t.value,img,at:Date.now(),vote:0,like:0,re:0,save:0,comments:[]});
+ }else if(f.id=='me'){
+  const old=db.me.name;db.me={name:f.elements.name.value,headline:f.headline.value,work:f.work.value};
+  db.posts.forEach(p=>{if(p.who==old)p.who=db.me.name});
+ }else db.posts.find(x=>x.id==f.closest('article').dataset.id).comments.push(f.c.value);
+ save();render();
+});
+render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
